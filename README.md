@@ -37,6 +37,13 @@ written once or not at all. The same engine runs on a laptop with a local model,
 | Automation is a pile of scripts | Durable workflows: trigger → agent → condition → approval → actions, with a visual builder |
 | You cannot tell if a model or harness change helped | Evaluation corpus with hidden oracles, failure attribution, paired experiments |
 
+## A pass you can trust
+
+Hidden tests run beside code the agent wrote, so an agent can pass them by breaking the test runner. One planted file used to score
+full marks on every Python task in the bundled corpus. The evaluator now reruns each pass with a test that must fail. Of 66 attempts to
+cheat, 50 fool the exit code and none fool the grader, and all 14 honest solutions still pass. Run it yourself with
+`patchquest eval attack`; what it cannot catch is [written down too](docs/evaluation.md#can-a-pass-be-trusted).
+
 ## PatchQuest is not another coding model
 
 It does not generate code better than the model you plug in. It is the harness around a model: fixed phases, scoped context,
@@ -188,7 +195,7 @@ patchquest fork RUN --from 6 --model other --set agent.max_model_calls=80
 patchquest replay RUN --mode model          # no model call; re-runs from recorded output
 patchquest metrics --window 7d --by model
 patchquest policy put|list|explain|disable
-patchquest eval run|compare|matrix|experiment|gate
+patchquest eval run|compare|matrix|experiment|gate|attack
 patchquest backup create|verify|restore
 ```
 

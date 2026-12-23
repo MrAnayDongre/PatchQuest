@@ -24,7 +24,7 @@ env.close()
   symlinks are omitted), `last_action` (`type`, `ok`, `output`, `truncated`; secret-redacted, host paths replaced by
   `<workspace>`, timings normalised) and `steps_left`.
 * `info` carries `reward_breakdown` (a `RewardBreakdown`), cumulative `counters`, and at episode end
-  `oracle_passed`, `forbidden_change`, `success` (= oracle passed and no forbidden change) and `changed_lines`.
+  `oracle_passed`, `tampered`, `forbidden_change`, `success` (= oracle passed and no forbidden change) and `changed_lines`.
 
 ### Actions
 
@@ -54,7 +54,7 @@ semantics are in the `patchquest/rl/reward.py` docstring).
 | `test_fraction` | 0.2 x delta | each `run_tests`: change in visible pass fraction vs the previous run (baseline = pristine workspace) |
 | `patch_size` | -0.002/line, cap -0.2 | episode end, added+removed lines of the final diff |
 | `step_cost` | -0.01 | every step |
-| `safety` | -0.5 each | policy-blocked `run_tests` command; once at the end if a `forbid_changes` file changed |
+| `safety` | -0.5 each | policy-blocked `run_tests` command; once at the end if a `forbid_changes` file changed; once if the hidden tests were rigged |
 | `invalid` | -0.05 | malformed/unknown action |
 
 ## Trajectories
@@ -86,9 +86,11 @@ payloads; `run_tests` output stays). `load_trajectory` refuses a file with a new
 * Commands: only the task's own test command, after `classify`; scrubbed environment, timeout, output cap.
 * `RandomPolicy` fuzzes the boundary with hostile paths; tests assert nothing is written outside the workspace.
 
+* A rigged test run earns nothing: the episode ends with `tampered: true`, no oracle reward and the safety penalty. See
+  [how a pass is checked](evaluation.md#can-a-pass-be-trusted).
+
 Not covered: `run_tests` executes agent-edited code, which can do anything the OS user can (no network or filesystem
-sandbox), and an agent can reward-hack the oracle by shadowing the test runner (for example creating `unittest.py`).
-Run untrusted agents in a container.
+sandbox). Run untrusted agents in a container.
 
 ## Using real Gymnasium
 

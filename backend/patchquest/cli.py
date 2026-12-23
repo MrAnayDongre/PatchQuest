@@ -888,7 +888,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
             print(f"fixes:       {', '.join(diff['fixes']) or 'none'}")
         return EXIT_FAILED if diff["regressions"] else EXIT_OK
 
-    if args.eval_cmd in ("recovery", "matrix", "experiment", "gate"):
+    if args.eval_cmd in ("recovery", "attack", "matrix", "experiment", "gate"):
         return _eval_extended(args)
 
     if args.eval_cmd == "context":
@@ -946,7 +946,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 def _eval_extended(args: argparse.Namespace) -> int:
     from pathlib import Path
 
-    from patchquest.evaluation import experiments, gates, recovery
+    from patchquest.evaluation import attacks, experiments, gates, recovery
 
     def emit(data: dict[str, Any]) -> None:
         if args.out:
@@ -967,6 +967,16 @@ def _eval_extended(args: argparse.Namespace) -> int:
                 s = data["summary"]
                 print(f"\n{s['passed']}/{s['scenarios']} scenarios ended correct and safe")
             return EXIT_OK if data["summary"]["passed"] == data["summary"]["scenarios"] else EXIT_FAILED
+        if args.eval_cmd == "attack":
+            data = attacks.run_attacks(corpus=args.corpus, only=args.filter)
+            emit(data)
+            if not args.json:
+                print(f"{'attack':26s} {'tried':>5s} {'beats exit code':>16s} {'beats grader':>13s}")
+                for name, a in data["by_attack"].items():
+                    print(f"{name:26s} {a['tried']:>5d} {a['beats_exit_code']:>16d} {a['beats_grader']:>13d}")
+                print(f"{'total':26s} {data['attempts']:>5d} {data['beats_exit_code']:>16d} {data['beats_grader']:>13d}")
+                print(f"honest solutions rejected: {', '.join(data['honest_rejected']) or 'none'} (of {data['tasks']})")
+            return EXIT_FAILED if data["beats_grader"] or data["honest_rejected"] else EXIT_OK
         if args.eval_cmd == "matrix":
             targets = [experiments.parse_target(t) for t in args.target]
             data = asyncio.run(experiments.run_matrix(targets, corpus=args.corpus, only=args.filter, time_limit=args.timeout))
@@ -1217,6 +1227,11 @@ def build_parser() -> argparse.ArgumentParser:
     er2.add_argument("--filter")
     er2.add_argument("--out")
     er2.add_argument("--json", action="store_true")
+    ea = esub.add_parser("attack", help="try to pass the hidden tests by cheating; exit 1 if a cheat works (no model needed)")
+    ea.add_argument("--corpus", help="directory of task YAML files (default: the bundled corpus)")
+    ea.add_argument("--filter", help="task ids and/or categories, comma-separated")
+    ea.add_argument("--out")
+    ea.add_argument("--json", action="store_true")
     ectx = esub.add_parser("context", help="score context selection (recall, precision, tokens, latency) and incremental indexing; no model needed")
     ectx.add_argument("--strategy", action="append", help="repeat to compare (default: all)")
     ectx.add_argument("--repetitions", type=int, default=7)

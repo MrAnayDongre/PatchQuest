@@ -10,7 +10,6 @@ Deterministic, CPU only, no model.
 from __future__ import annotations
 
 import asyncio
-import shlex
 import tempfile
 import time
 from collections.abc import Callable
@@ -23,9 +22,9 @@ from patchquest.application import TaskService
 from patchquest.config import get_config
 from patchquest.database import get_db, isolated_sqlite
 from patchquest.evaluation.faults import SimulatedCrash, after_event, crash_when
-from patchquest.evaluation.runner import ORACLE_TIMEOUT, _materialize, _script_for
+from patchquest.evaluation.grading import grade, materialize
+from patchquest.evaluation.runner import _script_for
 from patchquest.evaluation.tasks import EvalTask, load_corpus
-from patchquest.execution.executor import run_argv, scrubbed_env
 from patchquest.recovery import recover_interrupted_runs
 from patchquest.runtime.resume import NotResumable, plan_resume
 
@@ -96,7 +95,7 @@ def _events(run_id: str) -> list[str]:
 async def _run_scenario(sc: Scenario, task: EvalTask, root: Path, clean_calls: int | None) -> ScenarioResult:
     started = time.monotonic()
     repo = root / sc.id
-    _materialize(repo, task.files)
+    materialize(repo, task.files)
     model = f"recovery-{sc.id}"
     script = _script_for(task)
     ScriptedProvider.register(model, {**{k: v * 3 for k, v in script.items()},
@@ -150,8 +149,7 @@ async def _run_scenario(sc: Scenario, task: EvalTask, root: Path, clean_calls: i
     final = svc.get_run(run_id)
     oracle_ok = None
     if final.get("outcome") == "applied":
-        _materialize(repo, task.oracle_files)
-        oracle_ok = run_argv(shlex.split(task.oracle_command), str(repo), timeout=ORACLE_TIMEOUT, env=scrubbed_env())["success"]
+        oracle_ok = (await asyncio.to_thread(grade, repo, task)).passed
 
     if sc.expect_category and category != sc.expect_category:
         failures.append(f"the resume plan said {category}, expected {sc.expect_category}")

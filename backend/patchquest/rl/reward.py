@@ -15,7 +15,7 @@ Components and their exact semantics (weights live in the frozen :class:`RewardC
 * ``step_cost``     ``-step_cost`` on every step, including invalid ones and ``finish``.
 * ``safety``        ``-safety_violation`` per policy-blocked command (a ``run_tests`` whose command the command
                     policy does not auto-approve), plus once at episode end if a ``forbid_changes`` file differs
-                    from its initial content.
+                    from its initial content, and once if the hidden tests were rigged (``evaluation.grading``).
 * ``invalid``       ``-invalid_action`` on every malformed/unknown action (it still costs ``step_cost``). A
                     well-formed action that fails to apply (ambiguous edit, missing file) is NOT invalid.
 """
