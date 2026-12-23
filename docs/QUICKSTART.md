@@ -22,7 +22,8 @@ patchquest serve                                    # API + UI on 127.0.0.1; SQL
 ```
 Provider setup (Ollama, vLLM, SGLang, llama.cpp, LM Studio, OpenAI-compatible, hosted APIs): [providers](providers.md). Runs are validated in a
 shadow workspace and only promoted after your repository's own tests pass; risky commands and patches that did not validate wait for your approval.
-`patchquest resume|replay|fork|inspect|events|metrics|explain RUN` work on any run.
+`patchquest resume|replay|fork|inspect|events|explain RUN` work on any run, and `patchquest why RUN` finds the step that lost a
+failed one ([why](why.md)).
 
 ## 3. Run it for a team (server mode)
 

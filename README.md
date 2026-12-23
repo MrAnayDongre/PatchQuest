@@ -254,7 +254,7 @@ not the model. The corpus exists to measure a better one.
 |---|---|
 | [QUICKSTART](docs/QUICKSTART.md), [demo](docs/demo.md) | Get running |
 | [ARCHITECTURE](docs/ARCHITECTURE.md), [runtime](docs/runtime.md), [events](docs/events.md), [checkpoints](docs/checkpoints.md) | Design |
-| [failure-recovery](docs/failure-recovery.md), [replay](docs/replay.md) | Recovery and reproducibility |
+| [why](docs/why.md), [failure-recovery](docs/failure-recovery.md), [replay](docs/replay.md) | Debugging, recovery and reproducibility |
 | [policy](docs/policy.md), [approvals](docs/approvals.md), [sandbox](docs/sandbox.md), [security](docs/security.md), [tenancy](docs/tenancy.md) | Safety and governance |
 | [workflows](docs/workflows.md), [integrations](docs/integrations.md), [connectors](docs/connectors.md), [plugins](docs/plugins.md), [providers](docs/providers.md) | Extending |
 | [memory](docs/memory.md), [evaluation](docs/evaluation.md), [rl-gym](docs/rl-gym.md) | Memory and evals |

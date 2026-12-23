@@ -295,6 +295,18 @@ def config_overrides(overrides: dict[str, Any] | None) -> Iterator[None]:
         _run_overrides.reset(token)
 
 
+@contextmanager
+def unattended() -> Iterator[None]:
+    """Nobody is there to answer: approvals are denied at once instead of waited for."""
+    safety = get_config().safety
+    saved = safety.approval_timeout_seconds
+    safety.approval_timeout_seconds = 0
+    try:
+        yield
+    finally:
+        safety.approval_timeout_seconds = saved
+
+
 def get_config() -> AppConfig:
     global _config
     if _config is None:
