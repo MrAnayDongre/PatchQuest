@@ -1,4 +1,4 @@
-"""Runs that were lost at a known step, for the tests of ``patchquest why``.
+"""Runs that were lost at a known step, for the tests and the demo of ``patchquest why``.
 
 The model is simulated: it gets each step right with a set probability and is forced to go wrong at one of them. The
 pipeline, checkpoints, forks and tests are the real ones.

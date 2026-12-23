@@ -89,3 +89,9 @@ def test_fisher_matches_known_values():
 def test_cli_reports_a_missing_run(capsys):
     assert cli.main(["why", "nope"]) == cli.EXIT_USAGE
     assert "no run nope" in capsys.readouterr().err
+
+
+def test_cli_demo_explains_a_failed_run_without_a_model(capsys):
+    assert cli.main(["why", "--demo"]) == cli.EXIT_OK
+    assert "planning" in capsys.readouterr().out
+    assert cli.main(["why"]) == cli.EXIT_USAGE
