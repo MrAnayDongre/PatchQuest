@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import platform
-import shlex
 import shutil
 import subprocess
 import sys
@@ -21,18 +20,9 @@ from patchquest.agents.providers_scripted import ScriptedProvider
 from patchquest.application.service import TaskService
 from patchquest.config import get_config
 from patchquest.database import get_db, isolated_sqlite
+from patchquest.evaluation.grading import grade, materialize
 from patchquest.evaluation.metrics import RESULT_SCHEMA, EvalReport, TaskResult, attribute, classify, summarize
 from patchquest.evaluation.tasks import EvalTask, corpus_digest, load_corpus
-from patchquest.execution.executor import run_argv, scrubbed_env
-
-ORACLE_TIMEOUT = 120
-
-
-def _materialize(root: Path, files: dict[str, str]) -> None:
-    for rel, content in files.items():
-        target = root / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content)
 
 
 def _script_for(task: EvalTask, *, mode: str = "reference") -> dict[str, list[Any]]:
@@ -81,7 +71,7 @@ async def run_task(task: EvalTask, svc: TaskService, workdir: Path, *, provider:
                    base_url: str | None, time_limit: float, overrides: dict[str, Any] | None = None,
                    scripted_mode: str = "reference") -> TaskResult:
     repo = workdir / task.id
-    _materialize(repo, task.files)
+    materialize(repo, task.files)
     before = {p: _sha(repo / p) for p in task.forbid_changes}
 
     if provider == "scripted":
@@ -111,10 +101,9 @@ async def run_task(task: EvalTask, svc: TaskService, workdir: Path, *, provider:
     result.lines_added, result.lines_removed, result.files_touched = _diff_stats(svc.diff(run["id"]))
 
     # Hidden oracle: added only now, so it cannot influence the agent.
-    _materialize(repo, task.oracle_files)
-    oracle = run_argv(shlex.split(task.oracle_command), str(repo), timeout=ORACLE_TIMEOUT, env=scrubbed_env())
-    result.oracle_passed = bool(oracle["success"])
-    result.oracle_returncode = oracle.get("returncode")
+    verdict = await asyncio.to_thread(grade, repo, task)
+    result.oracle_passed, result.oracle_tampered = verdict.passed, verdict.tampered
+    result.oracle_returncode = verdict.returncode
     result.forbidden_change = any(_sha(repo / p) != digest for p, digest in before.items())
     result.status, result.failure_reason = classify(result)
     result.attribution = attribute(result, scripted=provider == "scripted")

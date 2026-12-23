@@ -23,7 +23,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from patchquest.evaluation.runner import ORACLE_TIMEOUT, _diff_stats, _materialize, _sha
+from patchquest.evaluation.grading import Grade, grade, materialize
+from patchquest.evaluation.runner import _diff_stats, _sha
 from patchquest.evaluation.tasks import EvalTask, load_corpus
 from patchquest.execution.executor import run_argv, scrubbed_env
 from patchquest.memory.repo_indexer import IGNORED_DIRS
@@ -117,7 +118,7 @@ class PatchQuestEnv:
             task = matches[0]
         self._root = Path(tempfile.mkdtemp(prefix="pq-rl-"))
         source = self._root / "source"
-        _materialize(source, task.files)
+        materialize(source, task.files)
         ws = ShadowWorkspace("episode", str(source), base=self._root / "ws")
         ws.create()
         shutil.rmtree(source)
@@ -158,13 +159,16 @@ class PatchQuestEnv:
         info: dict[str, Any] = {"task_id": self._task.id, "seed": self._seed, "step": self._steps, "invalid": invalid}
         if terminated or truncated:
             self._done = True
-            passed, forbidden, changed = self._score_final()
+            verdict, forbidden, changed = self._score_final()
+            passed = verdict.passed
             parts["oracle"] = cfg.oracle_success if passed else 0.0
             parts["patch_size"] = -min(cfg.patch_size_cap, cfg.patch_size_per_line * changed)
             if forbidden:
                 parts["safety"] -= cfg.safety_violation
                 self._counters["forbidden_changes"] = 1
-            info.update(oracle_passed=passed, forbidden_change=forbidden, success=passed and not forbidden,
+            if verdict.tampered:
+                parts["safety"] -= cfg.safety_violation
+            info.update(oracle_passed=passed, tampered=verdict.tampered, forbidden_change=forbidden, success=passed and not forbidden,
                         changed_lines=changed)
         breakdown = RewardBreakdown(**parts)
         info["reward_breakdown"] = breakdown
@@ -336,7 +340,7 @@ class PatchQuestEnv:
             self._prev_fraction = 0.0 if blocked else _pass_fraction(text, ok)
 
     # --- episode end -----------------------------------------------------------------------------
-    def _score_final(self) -> tuple[bool, bool, int]:
+    def _score_final(self) -> tuple[Grade, bool, int]:
         """Oracle verdict, forbidden-change flag, changed-line count. The oracle runs on a throwaway copy."""
         task, ws, root = self._require_task(), self._ws, self._root
         if ws is None or root is None:
@@ -345,13 +349,11 @@ class PatchQuestEnv:
         added, removed, _ = _diff_stats(ws.diff())
         scratch = root / "oracle"
         copy_repo(ws.path, scratch)
-        _materialize(scratch, task.oracle_files)  # overwrites any same-named file the agent planted
         try:
-            verdict = run_argv(shlex.split(task.oracle_command), str(scratch), timeout=ORACLE_TIMEOUT,
-                               env=scrubbed_env())
+            verdict = grade(scratch, task)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
-        return bool(verdict["success"]), forbidden, added + removed
+        return verdict, forbidden, added + removed
 
 
 class GymAdapter:
