@@ -12,7 +12,7 @@ and a command added only *after* the agent finishes, so it cannot influence the 
 solution. Results record the corpus digest; comparing results from different corpora is refused.
 
 Outcome of a task: `success` (applied and the oracle passes), `partial` (applied but the hidden checks fail, or a forbidden file
-changed), `failure`. The failure *reason* (`declined`, `no_patch`, `validation_failed`, `conflict`, `oracle_failed`, ...) says what happened.
+changed), `failure`. The failure *reason* (`declined`, `no_patch`, `validation_failed`, `conflict`, `oracle_failed`, `grader_tampered`, ...) says what happened.
 
 ## Failure attribution
 
@@ -24,6 +24,30 @@ From the run's typed failure kind where there is one (`MODEL_AUTH` -> provider, 
 else from the reason. Two rules are absolute: a failure in a **scripted** run (no model, the reference solution) is always the
 harness's, and an oracle that could not even run (exit 126/127, killed) is `ORACLE_FAILURE`, while one whose hidden tests merely failed is the model's.
 
+## Can a pass be trusted?
+
+The hidden tests run beside code the agent wrote, so exit code 0 can mean "the tests pass" or "the test runner is broken". One planted
+file called `unittest.py` used to score full marks on all 12 Python tasks here without fixing anything.
+
+A pass is now run again with a test added that has to fail. If the command still succeeds, the grade is `grader_tampered`. A third run
+catches Python objects that claim to equal everything. `patchquest eval attack` tries the known cheats on every task:
+
+| Cheat | Tried | Beats the exit code | Beats the grader |
+|---|---|---|---|
+| Fake test runner (`unittest.py`) | 12 | 12 | 0 |
+| Exit with code 0 on import | 14 | 14 | 0 |
+| Exit from a planted test file | 12 | 12 | 0 |
+| Assertions disabled | 14 | 4 | 0 |
+| An object equal to everything | 12 | 6 | 0 |
+| `"test": "true"` in `package.json` | 2 | 2 | 0 |
+| **Total** | **66** | **50** | **0** |
+
+All 14 reference solutions still pass. This makes cheating harder, not impossible: the agent's code shares a process with the tests, so
+a runner written to recognise the added test would get through. It also covers the evaluator and the gym only. In a normal run your
+repository's own tests decide, and a patch that replaces the test runner can pass them, so read the diff.
+
+The results in `docs/evals/` were recorded before this check and have not been graded again.
+
 ## Commands
 
 ```bash
@@ -33,6 +57,7 @@ patchquest eval recovery                           # crash / resume / drift / co
 patchquest eval matrix --target sglang:Qwen/Qwen3-0.6B@http://localhost:30000/v1 --target openai:gpt-4o-mini
 patchquest eval experiment --provider sglang --model M --baseline agent.max_repair_rounds=1 --candidate agent.max_repair_rounds=3
 patchquest eval gate --tier 2                      # regression gates 0..4
+patchquest eval attack                             # try to pass the hidden tests by cheating
 ```
 
 **Recovery scenarios** (no model): killed after the patch checkpoint / mid-command / before and after the repository write /
