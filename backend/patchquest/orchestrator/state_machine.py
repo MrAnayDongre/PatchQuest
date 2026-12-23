@@ -982,9 +982,12 @@ class RunStateMachine:
             return
         self._move(RunStatus.COMPLETED, "all phases finished",
                    fields={"outcome": self.ctx.outcome, "verdict": self.ctx.verdict})
-        with contextlib.suppress(Exception):  # remembering is never allowed to fail a finished run
-            await asyncio.to_thread(run_memory.record_outcome, self.run_id, self.ctx.task, self.ctx.outcome, self.ctx.verdict,
-                                    list(self.ctx.applied_files))
+        # With promote_policy=never (every replay) "rejected" is by design. Remembering it would tell later runs that a
+        # person turned the patch down.
+        if get_config().agent.promote_policy != "never":
+            with contextlib.suppress(Exception):  # remembering is never allowed to fail a finished run
+                await asyncio.to_thread(run_memory.record_outcome, self.run_id, self.ctx.task, self.ctx.outcome,
+                                        self.ctx.verdict, list(self.ctx.applied_files))
         await self._emit("run_completed", message="Run completed successfully",
                          payload={"outcome": self.ctx.outcome, "verdict": self.ctx.verdict})
 
