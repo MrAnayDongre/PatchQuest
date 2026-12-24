@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from patchquest.agents.providers_scripted import ScriptedProvider
+from patchquest.application import TaskService
 from patchquest.config import AppConfig, set_config
 from patchquest.database import get_db
 from patchquest.domain.memory import MemoryKind, Source, Status
@@ -12,6 +13,7 @@ from patchquest.domain.policy import Scope
 from patchquest.persistence import memories
 from patchquest.runtime import memory_service as svc
 from patchquest.runtime import policy as pol
+from patchquest.runtime.replay import ReplayMode
 from tests.support import FIX, PLAN, event_types, fetch_events, make_calc_repo, run_row, run_scripted
 
 WS = "ws_local"
@@ -138,6 +140,18 @@ async def test_a_finished_run_leaves_an_episodic_note_that_helps_the_next_one(re
     (repo / "calc.py").write_text("def add(a, b):\n    return a - b\n")
     _, second = await run_scripted(repo, {"planner": [PLAN], "coder": [FIX]})
     assert f"run:{first[:12]}" in planner_prompt(second)
+
+
+@pytest.mark.asyncio
+async def test_a_replay_is_not_remembered_as_a_rejected_patch(repo):
+    _, first = await run_scripted(repo, {"planner": [PLAN], "coder": [FIX]})
+    task_service = TaskService()
+    child = task_service.replay(first, ReplayMode.MODEL)["id"]
+    await task_service._tasks[child]
+    assert run_row(child)["status"] == "completed"
+    with get_db() as conn:
+        rows = memories.visible(conn, svc.owner_for(conn, WS), repo=str(repo.resolve()), kinds=(MemoryKind.EPISODIC,))
+    assert [r.key for r in rows] == [f"run:{first[:12]}"]
 
 
 @pytest.mark.asyncio
