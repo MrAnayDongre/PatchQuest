@@ -28,6 +28,8 @@ Requires `agent.record_model_io` (default on); otherwise the model's answers wer
 
 ## Fork
 
+`patchquest why RUN` uses forks to find the step that lost a failed run: see [why](why.md).
+
 ```
 patchquest fork <run> [--from <checkpoint>] [--model M] [--provider P] [--base-url U] [--set agent.KEY=VALUE]
 ```

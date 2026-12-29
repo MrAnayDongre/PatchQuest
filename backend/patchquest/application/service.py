@@ -332,7 +332,12 @@ class TaskService:
 
     async def run_to_completion(self, run_id: str) -> dict[str, Any]:
         self.launch(run_id)
-        await self._tasks[run_id]
+        return await self.wait(run_id)
+
+    async def wait(self, run_id: str) -> dict[str, Any]:
+        """The run once it has ended (at once if it is not running in this process)."""
+        if task := self._tasks.get(run_id):
+            await task
         return self.get_run(run_id)
 
     def cancel(self, run_id: str) -> None:

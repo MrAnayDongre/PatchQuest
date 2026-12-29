@@ -18,7 +18,7 @@ from typing import Any
 
 from patchquest.agents.providers_scripted import ScriptedProvider
 from patchquest.application.service import TaskService
-from patchquest.config import get_config
+from patchquest.config import get_config, unattended
 from patchquest.database import get_db, isolated_sqlite
 from patchquest.evaluation.grading import grade, materialize
 from patchquest.evaluation.metrics import RESULT_SCHEMA, EvalReport, TaskResult, attribute, classify, summarize
@@ -131,14 +131,8 @@ def _environment(provider: str, model: str | None, base_url: str | None) -> dict
 def isolated_environment() -> Iterator[tuple[TaskService, Path]]:
     """A throwaway database and repository directory for evaluation: eval runs never touch the user's run history,
     and approvals are denied immediately instead of waited on (unattended)."""
-    config = get_config()
-    saved_timeout = config.safety.approval_timeout_seconds
-    config.safety.approval_timeout_seconds = 0
-    with tempfile.TemporaryDirectory(prefix="pq-eval-") as tmp, isolated_sqlite(Path(tmp) / "eval.db"):
-        try:
-            yield TaskService(), Path(tmp) / "repos"
-        finally:
-            config.safety.approval_timeout_seconds = saved_timeout
+    with unattended(), tempfile.TemporaryDirectory(prefix="pq-eval-") as tmp, isolated_sqlite(Path(tmp) / "eval.db"):
+        yield TaskService(), Path(tmp) / "repos"
 
 
 async def run_eval(*, corpus: str | Path | None = None, only: str | None = None, provider: str = "scripted",
