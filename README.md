@@ -36,6 +36,28 @@ written once or not at all. The same engine runs on a laptop with a local model,
 | Risky commands run unattended | A deterministic policy gate before every command; approvals for risky actions and unvalidated patches |
 | Automation is a pile of scripts | Durable workflows: trigger → agent → condition → approval → actions, with a visual builder |
 | You cannot tell if a model or harness change helped | Evaluation corpus with hidden oracles, failure attribution, paired experiments |
+| A failed run leaves a long log and a guess | `patchquest why` reruns it from its checkpoints and names the step that lost it |
+
+## Find the step that broke a run
+
+An agent fails after twenty minutes and the log is long. `patchquest why RUN` reruns it from the checkpoint before each step and
+shows where it was lost. Try it now; it needs no key, no GPU and no clone:
+
+```bash
+uvx --from "git+https://github.com/MrAnayDongre/PatchQuest#subdirectory=backend" patchquest why --demo
+```
+
+```
+step          redo it  keep it
+planning          7/8      0/8  <- lost here
+patching          0/8      0/8
+testing           0/8      0/8
+
+Lost at planning: redone from there the run succeeds 7 of 8 times, with that step kept 0 of 8.
+```
+
+The plan pointed the coder at the wrong file, so retrying the patch never helped. A step is named only when the gap is larger than
+luck explains; otherwise `why` says it does not know. How it works: [docs/why.md](docs/why.md).
 
 ## A pass you can trust
 
@@ -190,6 +212,7 @@ See [docs/workflows.md](docs/workflows.md) and [docs/integrations.md](docs/integ
 ## CLI examples
 
 ```bash
+patchquest why RUN
 patchquest inspect RUN | events RUN | checkpoints RUN | diff RUN | explain RUN
 patchquest fork RUN --from 6 --model other --set agent.max_model_calls=80
 patchquest replay RUN --mode model          # no model call; re-runs from recorded output

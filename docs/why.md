@@ -4,7 +4,7 @@
 checkpoint before each step where the model answered, several times, and compares how often it now succeeds.
 
 ```
-$ patchquest why RUN          # example output, from a simulated model
+$ patchquest why --demo          # a made-up failure with a simulated model; needs no key and no GPU
 
 step          redo it  keep it
 planning          7/8      0/8  <- lost here
